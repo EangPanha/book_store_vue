@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const authRoutes = require('./routes/auth');
+const productRoutes = require('./routes/products');
 const pool = require('./db');
 
 const app = express();
@@ -44,6 +45,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/products', productRoutes);
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {

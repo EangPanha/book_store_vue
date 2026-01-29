@@ -20,19 +20,22 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppHeader from '../components/AppHeader.vue';
 import AppFooter from '../components/AppFooter.vue';
 import SellerCard from '../components/SellerCard.vue';
 import ProductQuickView from '../components/ProductQuickView.vue';
+import store from '../store/index.js';
+import fallbackProducts from '../data/fallback-products.js';
+import { sortByRating, resolveProductsSource } from '../utils/productUtils.js';
 
-const getImg = (id) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+const allProducts = computed(() => {
+    return resolveProductsSource(store.state, fallbackProducts);
+});
 
-const products = ref([
-    { id: 401, name: 'Best Seller 1', price: 10.00, rating: 5, image: getImg(200) },
-    { id: 402, name: 'Best Seller 2', price: 25.50, rating: 5, image: getImg(201) },
-    { id: 403, name: 'Popular Item', price: 15.00, rating: 4, image: getImg(202) },
-]);
+const products = computed(() => {
+    return sortByRating(allProducts.value).slice(0, 8);
+});
 
 const showModal = ref(false);
 const selectedProduct = ref(null);

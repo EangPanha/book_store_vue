@@ -53,11 +53,14 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import AppHeader from '../components/AppHeader.vue';
 import AppFooter from '../components/AppFooter.vue';
 import SellerCard from '../components/SellerCard.vue';
 import ProductQuickView from '../components/ProductQuickView.vue';
+import store from '../store/index.js';
+import fallbackProducts from '../data/fallback-products.js';
+import { sortByDiscount, sortByRating, fillWithFallback, resolveProductsSource } from '../utils/productUtils.js';
 
 // --- BANNER LOGIC ---
 const currentBanner = ref(0);
@@ -109,27 +112,20 @@ const pauseBanner = () => {
 const showModal = ref(false);
 const selectedProduct = ref(null);
 
-// --- PRODUCT GRID DATA ---
-const getImg = (id) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
-
-const products = ref([
-    { id: 201, name: 'Huge Sale Item 1', price: 10.00, oldPrice: 20.00, discount: 50, rating: 4, image: getImg(8259443) },
-    { id: 202, name: 'Clearance Book', price: 5.50, oldPrice: 12.00, discount: 55, rating: 3, image: getImg(10522304) },
-    { id: 203, name: 'Discounted Set', price: 15.00, oldPrice: 18.00, discount: 15, rating: 5, image: getImg(12556708) },
-    { id: 204, name: 'Special Offer', price: 8.99, oldPrice: 10.99, discount: 20, rating: 4, image: getImg(12693952) },
-    { id: 205, name: 'Bundle Deal', price: 25.00, oldPrice: 35.00, discount: 30, rating: 5, image: getImg(8231856) },
-    { id: 206, name: 'Flash Sale Item', price: 4.50, oldPrice: 9.00, discount: 50, rating: 2, image: getImg(8375621) },
-]);
-
 const openProductModal = (product) => {
     selectedProduct.value = product;
     showModal.value = true;
 };
 
-onMounted(() => {
-    startBanner();
+const allProducts = computed(() => {
+    return resolveProductsSource(store.state, fallbackProducts);
 });
 
+const products = computed(() => {
+    const deals = sortByDiscount(allProducts.value).filter((item) => Number(item.discount) > 0);
+    const fallback = sortByRating(allProducts.value);
+    return fillWithFallback(deals, fallback, 6);
+});
 
 onMounted(() => {
     startBanner();

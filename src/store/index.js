@@ -1,41 +1,48 @@
 import { reactive, computed } from 'vue';
+import { productsApi } from '../services/api.js';
 
 // src/store/index.js
+
+const cachedRate = Number(localStorage.getItem('usdKhrRate'));
 
 const state = reactive({
     cart: [],
     wishlist: [],
-    compare: [], 
+    compare: [],
     activeSidebar: null,
     currency: 'USD',
     language: localStorage.getItem('appLanguage') || 'en',
+    exchangeRate: Number.isFinite(cachedRate) && cachedRate > 0 ? cachedRate : 4100,
+    loadingRate: false,
     showCheckout: false,
+    activeModal: null,
     invoice: null,
     shippingInfo: {},
     orderNumber: null,
+    products: [],
+    productsLoading: false,
+    productsLoaded: false,
+    productsError: '',
     // User authentication state
     user: localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null,
     authToken: localStorage.getItem('authToken') || null,
-    isLoggedIn: !!localStorage.getItem('authToken')
-    ,
+    isLoggedIn: !!localStorage.getItem('authToken'),
     // UI flags
     showCompareLimitModal: false
 });
 
-// Function to fetch exchange rate dynamically from Google Finance
+// Function to fetch exchange rate dynamically
 const fetchExchangeRate = async () => {
     try {
         state.loadingRate = true;
-        // Use Open Exchange Rates API (free tier available)
-        // Or use this alternative: fetch from a reliable currency API
         const apiUrl = 'https://api.exchangerate-api.com/v4/latest/USD';
-        
+
         const response = await fetch(apiUrl);
         const data = await response.json();
-        
+
         if (data.rates && data.rates.KHR) {
             const rate = parseFloat(data.rates.KHR);
-            if (!isNaN(rate) && rate > 0) {
+            if (!Number.isNaN(rate) && rate > 0) {
                 state.exchangeRate = parseFloat(rate.toFixed(2));
                 localStorage.setItem('usdKhrRate', state.exchangeRate);
                 localStorage.setItem('usdKhrRateLastUpdate', new Date().toISOString());
@@ -45,10 +52,9 @@ const fetchExchangeRate = async () => {
         }
     } catch (error) {
         console.error('Failed to fetch exchange rate:', error);
-        // Fallback to cached rate or default
-        const cachedRate = localStorage.getItem('usdKhrRate');
-        if (cachedRate) {
-            state.exchangeRate = parseFloat(cachedRate);
+        const cached = localStorage.getItem('usdKhrRate');
+        if (cached) {
+            state.exchangeRate = parseFloat(cached);
             const lastUpdate = localStorage.getItem('usdKhrRateLastUpdate');
             console.log('Using cached rate:', state.exchangeRate, 'from', lastUpdate);
         }
@@ -59,7 +65,7 @@ const fetchExchangeRate = async () => {
 
 // Initialize exchange rate on store creation
 fetchExchangeRate();
-// Update rate every 30 minutes for dynamic changes
+// Update rate every 30 minutes
 setInterval(fetchExchangeRate, 1800000);
 
 // Function to apply language-specific fonts
@@ -67,32 +73,28 @@ const applyLanguageFont = (lang) => {
     const root = document.documentElement;
     const appElement = document.getElementById('app');
     const body = document.body;
-    
+
     if (lang === 'km') {
-        // Apply single Khmer OS font for Khmer language to avoid switching
         root.classList.add('khmer-language');
         if (appElement) appElement.classList.add('khmer-language');
         if (body) body.classList.add('khmer-language');
         document.body.style.fontFamily = "'Khmer OS', serif";
-        
-        // Reset icon fonts
+
         document.querySelectorAll('[class*="fa-"]').forEach(icon => {
             icon.style.fontFamily = "'Font Awesome 6 Free', 'Font Awesome 6 Brands' !important";
         });
-        
+
         console.log('Applied Khmer OS font');
     } else {
-        // Apply Roboto for English
         root.classList.remove('khmer-language');
         if (appElement) appElement.classList.remove('khmer-language');
         if (body) body.classList.remove('khmer-language');
         document.body.style.fontFamily = "'Roboto', sans-serif";
-        
-        // Reset icon fonts
+
         document.querySelectorAll('[class*="fa-"]').forEach(icon => {
-            icon.style.fontFamily = "";
+            icon.style.fontFamily = '';
         });
-        
+
         console.log('Applied Roboto font');
     }
 };
@@ -133,7 +135,6 @@ const methods = {
     setLanguage(lang) {
         state.language = lang;
         localStorage.setItem('appLanguage', lang);
-        // Apply font based on language
         applyLanguageFont(lang);
     },
 
@@ -146,19 +147,41 @@ const methods = {
         return fetchExchangeRate();
     },
 
+    async loadProducts(options = {}) {
+        const force = options.force === true;
+        if (state.productsLoading) return;
+        if (state.productsLoaded && !force) return;
+
+        state.productsLoading = true;
+        state.productsError = '';
+
+        try {
+            const data = await productsApi.list();
+            state.products = Array.isArray(data.products) ? data.products : [];
+            state.productsLoaded = true;
+        } catch (error) {
+            state.productsError = error.message || 'Failed to load products.';
+            state.products = [];
+            state.productsLoaded = true;
+        } finally {
+            state.productsLoading = false;
+        }
+    },
+
     // Global helper to format prices
     formatPrice(value) {
-        if (!value) return state.currency === 'USD' ? '$0.00' : '0 ៛';
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric) || numeric <= 0) {
+            return state.currency === 'USD' ? '$0.00' : '0 ៛';
+        }
 
         if (state.currency === 'KHR') {
-            // Convert to Riel
-            const riel = Math.round(value * state.exchangeRate);
-            // Format with commas (e.g., 12,300 ៛)
+            const rate = Number(state.exchangeRate) || 0;
+            const riel = Math.round(numeric * rate);
             return new Intl.NumberFormat('km-KH').format(riel) + ' ៛';
-        } else {
-            // Default USD
-            return '$' + value.toFixed(2);
         }
+
+        return '$' + numeric.toFixed(2);
     },
 
     // --- CART LOGIC ---
@@ -195,7 +218,6 @@ const methods = {
     // --- COMPARE LOGIC ---
     addToCompare(product) {
         if (state.compare.length >= 3) {
-            // show custom modal instead of browser alert
             state.showCompareLimitModal = true;
             return;
         }
@@ -230,12 +252,11 @@ const getters = {
     currentLanguage: computed(() => state.language),
     currencySymbol: computed(() => state.currency === 'USD' ? '$' : '៛'),
     authToken: computed(() => state.authToken),
-
-    // --- 👇 ADD THIS NEW GETTER FOR GRAND TOTAL 👇 ---
+    products: computed(() => state.products),
+    productsLoading: computed(() => state.productsLoading),
+    productsError: computed(() => state.productsError),
     cartTotal: computed(() => {
-        return state.cart.reduce((total, item) => {
-            return total + (item.price * item.quantity);
-        }, 0);
+        return state.cart.reduce((total, item) => total + (item.price * item.quantity), 0);
     })
 };
 

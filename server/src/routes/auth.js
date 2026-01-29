@@ -74,7 +74,8 @@ router.post('/register', async (req, res) => {
         }
 
         const hashed = await bcrypt.hash(password, 10);
-        const userRole = role || 'customer';
+        const allowedRoles = ['customer', 'vendor', 'driver'];
+        const userRole = allowedRoles.includes(role) ? role : 'customer';
 
         const [result] = await pool.execute(
             `INSERT INTO users (name, email, phone, password, role, address, created_at, updated_at)

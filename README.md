@@ -16,6 +16,11 @@ npm install
 mysql -u root -p < server/db/schema.sql
 ```
 
+If the database already exists, apply the new products image column:
+```
+mysql -u root -p book_store < server/db/alter_add_product_image.sql
+```
+
 2) Configure environment:
 ```
 copy server/.env.example server/.env
@@ -25,6 +30,10 @@ copy server/.env.example server/.env
 ```
 npm run dev
 ```
+
+The frontend now loads product data from:
+- `GET /api/products`
+- `GET /api/products/categories`
 
 ### Compiles and hot-reloads for development
 ```

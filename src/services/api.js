@@ -11,6 +11,16 @@ const resolveApiBase = () => {
 
 export const API_BASE = resolveApiBase();
 
+const toQueryString = (params = {}) => {
+    const entries = Object.entries(params).filter(([, value]) =>
+        value !== undefined && value !== null && value !== ''
+    );
+    if (!entries.length) return '';
+    return '?' + entries
+        .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+        .join('&');
+};
+
 const request = async (path, options = {}) => {
     const response = await fetch(`${API_BASE}${path}`, {
         headers: {
@@ -96,5 +106,17 @@ export const authApi = {
                 Authorization: `Bearer ${token}`
             }
         });
+    }
+};
+
+export const productsApi = {
+    list(params = {}) {
+        return request(`/products${toQueryString(params)}`);
+    },
+    get(id) {
+        return request(`/products/${id}`);
+    },
+    categories() {
+        return request('/products/categories');
     }
 };

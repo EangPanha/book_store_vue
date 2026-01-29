@@ -20,21 +20,22 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppHeader from '../components/AppHeader.vue';
 import AppFooter from '../components/AppFooter.vue';
 import SellerCard from '../components/SellerCard.vue';
 import ProductQuickView from '../components/ProductQuickView.vue';
+import store from '../store/index.js';
+import fallbackProducts from '../data/fallback-products.js';
+import { sortByDate, resolveProductsSource } from '../utils/productUtils.js';
 
-// Helper to get dummy images
-const getImg = (id) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+const allProducts = computed(() => {
+    return resolveProductsSource(store.state, fallbackProducts);
+});
 
-const products = ref([
-    { id: 301, name: 'New Book 1', price: 12.00, rating: 5, image: getImg(100) },
-    { id: 302, name: 'New Book 2', price: 15.50, rating: 4, image: getImg(101) },
-    { id: 303, name: 'Fresh Arrival', price: 9.99, rating: 0, image: getImg(102) },
-    { id: 304, name: 'Just In', price: 22.00, rating: 5, image: getImg(103) },
-]);
+const products = computed(() => {
+    return sortByDate(allProducts.value).slice(0, 8);
+});
 
 const showModal = ref(false);
 const selectedProduct = ref(null);

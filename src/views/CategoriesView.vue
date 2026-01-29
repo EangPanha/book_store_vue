@@ -35,71 +35,127 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed } from 'vue';
 import AppHeader from '../components/AppHeader.vue';
 import AppFooter from '../components/AppFooter.vue';
+import store from '../store/index.js';
+import { formatCount, resolveProductsSource } from '../utils/productUtils.js';
 
 // Helper for background images (Using book covers as textures)
 const getImg = (id) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+const fallbackImage = (name) => `https://placehold.co/600x400?text=${encodeURIComponent(name || 'Category')}`;
 
-const categories = ref([
+const iconMatchers = [
+    { test: /fiction|fantasy/i, icon: 'fa-solid fa-dragon' },
+    { test: /business|finance|money/i, icon: 'fa-solid fa-chart-line' },
+    { test: /science|tech|computer|code/i, icon: 'fa-solid fa-microchip' },
+    { test: /history|culture|classic|literature/i, icon: 'fa-solid fa-landmark' },
+    { test: /biograph|memoir|profile/i, icon: 'fa-solid fa-user-pen' },
+    { test: /kid|child|family/i, icon: 'fa-solid fa-shapes' },
+    { test: /romance|love/i, icon: 'fa-solid fa-heart' },
+    { test: /health|wellness|care|beauty/i, icon: 'fa-solid fa-leaf' }
+];
+
+const resolveIcon = (name) => {
+    for (const matcher of iconMatchers) {
+        if (matcher.test.test(name)) return matcher.icon;
+    }
+    return 'fa-solid fa-book';
+};
+
+const fallbackCategories = [
     {
         id: 1,
         name: 'Fiction & Fantasy',
         icon: 'fa-solid fa-dragon',
-        image: getImg(8259301), // The Hobbit
+        image: getImg(8259301),
         count: '1.2k'
     },
     {
         id: 2,
         name: 'Business & Finance',
         icon: 'fa-solid fa-chart-line',
-        image: getImg(8375633), // Rich Dad Poor Dad
+        image: getImg(8375633),
         count: '850'
     },
     {
         id: 3,
         name: 'Science & Tech',
         icon: 'fa-solid fa-microchip',
-        image: getImg(8324311), // Clean Code
+        image: getImg(8324311),
         count: '540'
     },
     {
         id: 4,
         name: 'History & Culture',
         icon: 'fa-solid fa-landmark',
-        image: getImg(8259201), // Sapiens (or similar)
+        image: getImg(8259201),
         count: '320'
     },
     {
         id: 5,
         name: 'Biographies',
         icon: 'fa-solid fa-user-pen',
-        image: getImg(8159201), // War and Peace (Classic portrait feel)
+        image: getImg(8159201),
         count: '210'
     },
     {
         id: 6,
         name: 'Kids & Family',
         icon: 'fa-solid fa-shapes',
-        image: getImg(8259304), // Cat in the Hat
+        image: getImg(8259304),
         count: '400+'
     },
     {
         id: 7,
         name: 'Romance',
         icon: 'fa-solid fa-heart',
-        image: getImg(8259400), // Pride and Prejudice
+        image: getImg(8259400),
         count: '600+'
     },
     {
         id: 8,
         name: 'Health & Wellness',
         icon: 'fa-solid fa-leaf',
-        image: getImg(12629631), // Medical/Health
+        image: getImg(12629631),
         count: '150'
     }
-]);
+];
+
+const sourceProducts = computed(() => resolveProductsSource(store.state, []));
+const useFallback = computed(() => store.state.productsError || !store.state.productsLoaded);
+
+const categories = computed(() => {
+    if (useFallback.value) return fallbackCategories;
+    if (!sourceProducts.value.length) return [];
+
+    const map = new Map();
+    sourceProducts.value.forEach((product) => {
+        const name = (product.category || '').trim();
+        if (!name) return;
+        const key = name.toLowerCase();
+        if (!map.has(key)) {
+            map.set(key, { name, count: 0, image: product.image || '' });
+        }
+        const entry = map.get(key);
+        entry.count += 1;
+        if (!entry.image && product.image) {
+            entry.image = product.image;
+        }
+    });
+
+    const items = Array.from(map.values())
+        .sort((a, b) => b.count - a.count)
+        .map((entry, index) => ({
+            id: index + 1,
+            name: entry.name,
+            icon: resolveIcon(entry.name),
+            image: entry.image || fallbackImage(entry.name),
+            count: formatCount(entry.count)
+        }));
+
+    return items.length ? items : fallbackCategories;
+});
 </script>
 
 <style scoped>

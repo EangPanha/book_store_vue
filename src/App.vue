@@ -6,7 +6,13 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue';
 import CompareLimitModal from './components/CompareLimitModal.vue';
+import store from './store/index.js';
+
+onMounted(() => {
+  store.methods.loadProducts();
+});
 </script>
 
 <style>

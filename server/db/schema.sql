@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS products (
     title VARCHAR(200) NOT NULL,
     author VARCHAR(150),
     description TEXT,
+    image_url VARCHAR(255),
     price DECIMAL(10,2) NOT NULL,
     discount DECIMAL(10,2) DEFAULT 0,
     category VARCHAR(120),

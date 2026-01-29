@@ -34,48 +34,35 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AppHeader from '../components/AppHeader.vue';
 import AppFooter from '../components/AppFooter.vue';
 import SellerCard from '../components/SellerCard.vue';
 import ProductQuickView from '../components/ProductQuickView.vue';
+import store from '../store/index.js';
+import fallbackProducts from '../data/fallback-products.js';
+import { resolveProductsSource } from '../utils/productUtils.js';
 
 const route = useRoute();
 const searchQuery = ref('');
 const showModal = ref(false);
 const selectedProduct = ref(null);
 
-// Helper for images
-const getImg = (id) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+const allProducts = computed(() => {
+    return resolveProductsSource(store.state, fallbackProducts);
+});
 
-// --- MOCK DATABASE (All your products combined) ---
-const allProducts = [
-    { id: 1, name: 'L3D Bop Bags Age 3+', price: 3.59, rating: 4, image: getImg(8392888) },
-    { id: 2, name: 'Klen-ANTI Dandruff Shampoo', price: 3.00, rating: 0, image: getImg(10584485) },
-    { id: 3, name: 'Flower A003', price: 15.00, oldPrice: 17.65, rating: 5, image: getImg(12693952) },
-    { id: 4, name: 'Baby Head to toe wash', price: 4.60, rating: 4, image: getImg(8259905) },
-    { id: 101, name: 'Dragon Balm 50g', price: 1.50, rating: 5, image: getImg(8231856) },
-    { id: 102, name: 'Herbal Essence Oil', price: 8.53, rating: 4, image: getImg(8375621) },
-    { id: 201, name: 'Atomic Habits', price: 18.00, rating: 5, image: getImg(14553185) },
-    { id: 202, name: 'Deep Work', price: 14.50, rating: 4, image: getImg(8259201) },
-    { id: 203, name: 'The Psychology of Money', price: 16.00, rating: 5, image: getImg(10520202) },
-    { id: 401, name: 'Harry Potter', price: 20.00, rating: 5, image: getImg(8259300) },
-    { id: 301, name: 'Pride and Prejudice', price: 8.00, rating: 5, image: getImg(8259400) },
-    { id: 302, name: '1984', price: 9.50, rating: 5, image: getImg(7249200) },
-];
-
-// --- FILTER LOGIC ---
 const filteredProducts = computed(() => {
     if (!searchQuery.value) return [];
     const lowerQuery = searchQuery.value.toLowerCase();
 
-    return allProducts.filter(item =>
-        item.name.toLowerCase().includes(lowerQuery)
-    );
+    return allProducts.value.filter((item) => {
+        const text = `${item.name || ''} ${item.category || ''} ${item.author || ''}`.toLowerCase();
+        return text.includes(lowerQuery);
+    });
 });
 
-// Update query when URL changes
 const updateSearch = () => {
     searchQuery.value = route.query.q || '';
 };

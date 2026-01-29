@@ -122,11 +122,13 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import store from '../store/index.js';
 import { API_BASE } from '../services/api.js';
+import fallbackProducts from '../data/fallback-products.js';
+import { resolveProductsSource } from '../utils/productUtils.js';
 import AppSidebar from './AppSidebar.vue';
 import CompareModal from './CompareModal.vue';
 import CheckoutModal from './CheckoutModal.vue';
@@ -145,33 +147,33 @@ const closeCheckout = () => {
 
 const closeInvoice = () => {
   store.state.activeModal = null;
-};// --- LIVE SEARCH LOGIC ---
+};
+
+// --- LIVE SEARCH LOGIC ---
 const searchQuery = ref('');
 const suggestions = ref([]);
 const showSuggestions = ref(false);
 
-const getImg = (id) => `https://covers.openlibrary.org/b/id/${id}-S.jpg`;
+const allProducts = computed(() => {
+    return resolveProductsSource(store.state, fallbackProducts);
+});
 
-const searchDB = [
-    { id: 1, name: 'Atomic Habits', price: '$18.00', image: getImg(14553185) },
-    { id: 2, name: 'Harry Potter', price: '$20.00', image: getImg(8259300) },
-    { id: 3, name: 'Deep Work', price: '$14.50', image: getImg(8259201) },
-    { id: 4, name: 'Rich Dad Poor Dad', price: '$12.99', image: getImg(8375633) },
-    { id: 5, name: 'Klen-ANTI Dandruff Shampoo', price: '$3.00', image: getImg(10584485) },
-    { id: 6, name: 'Dragon Balm', price: '$1.50', image: getImg(8231856) },
-    { id: 7, name: 'Pride and Prejudice', price: '$8.00', image: getImg(8259400) },
-    { id: 8, name: 'L3D Bop Bags', price: '$3.59', image: getImg(8392888) },
-    { id: 9, name: 'Clarissa Facial Wash', price: '$26.00', image: getImg(8422522) },
-    { id: 10, name: 'The Great Gatsby', price: '$10.00', image: getImg(8259222) },
-];
+const buildSuggestion = (item) => ({
+    id: item.id,
+    name: item.name,
+    image: item.image || 'https://placehold.co/60x90?text=Book',
+    price: store.methods.formatPrice(item.price)
+});
 
 const onSearchInput = () => {
     const query = searchQuery.value.toLowerCase().trim();
     if (query.length > 0) {
-        suggestions.value = searchDB.filter(item =>
-            item.name.toLowerCase().includes(query)
-        );
-        showSuggestions.value = true;
+        const results = allProducts.value.filter(item => {
+            const text = `${item.name || ''} ${item.category || ''} ${item.author || ''}`.toLowerCase();
+            return text.includes(query);
+        });
+        suggestions.value = results.slice(0, 6).map(buildSuggestion);
+        showSuggestions.value = suggestions.value.length > 0;
     } else {
         suggestions.value = [];
         showSuggestions.value = false;
@@ -568,3 +570,4 @@ const goToProfile = () => {
     color: #e6b34e;
 }
 </style>
+
